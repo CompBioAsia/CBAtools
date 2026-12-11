@@ -3,7 +3,7 @@ A package providing useful tools for Amber-focussed MD simulation setup.
 
 Updated for CompBioAsia 2027.
 
-Installing the package makes available a couple of command-line utilities:
+Assuming that you have the **Ambertools** package already installed (e.g. from conda), then installing the package makes available a couple of command-line utilities:
 
 ### yaspt
 
