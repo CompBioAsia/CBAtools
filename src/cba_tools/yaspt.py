@@ -249,7 +249,7 @@ def run_leap(finalpdb, data, lig_mol2files, lig_frcmodfiles, n_cations=0, n_anio
 
     tleap_template = f"source leaprc.protein.{protein_ff}\n"
     tleap_template += f"source leaprc.{ligand_ff}\n"
-    tleap_template += f"source leaprc.water.{water_model}\n"
+    tleap_template += f"source leaprc.water.{water_model.lower()}\n"
 
     for ligand_resname in data['non_standard_residues']:
         tleap_template += f"loadAmberParams {ligand_resname}_{ligand_ff}.frcmod\n"
