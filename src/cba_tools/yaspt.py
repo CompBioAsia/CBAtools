@@ -10,7 +10,7 @@ import yaml
 import sys
 import logging
 
-from cba_tools.utils import bcolors, suppress_tracebacks, installed
+from cba_tools.utils import bcolors, suppress_tracebacks, installed, pen_quart
 from cba_tools.tasks import pdb4amber, pdb2pqr, antechamber, parmchk2, tleap
 
 # Suppress tracebacks
@@ -238,7 +238,25 @@ def parameterize_nonstandard_residues(nonprotpdb, data):
             while 'penalty score=' in txt[offset:]:
                 offset += txt[offset:].index('penalty score=') + 14
                 pen += float(txt[offset:offset+4])
-            print(f"{bcolors.WARNING}  Note:{bcolors.ENDC} Parameterization penalty for {ligand_resname}: {pen}")
+            n_heavy = ligand_with_h.GetNumHeavyAtoms()
+            pq = pen_quart(pen, n_heavy)
+            if pq == 0:
+                col = bcolors.OKGREEN
+                msg = 'very good (1st quartile)'
+            elif pq == 1:
+                col = bcolors.OKGREEN
+                msg = 'good (2nd quartile)'
+            elif pq == 2:
+                col = bcolors.WARNING
+                msg = 'poor (3rd quartile)'
+            elif col == 3:
+                col = bcolors.WARNING
+                msg = 'very poor (4th quartile)'
+            else:
+                print(f"{bcolors.FAIL}  Parameterization has failed - check parmchk2 {bcolors.ENDC}")
+                exit(1) 
+            print(f"{col}  Note:{bcolors.ENDC} Parameterization penalty for {ligand_resname}: {pen}")
+            print(f"{col}  This is a {msg} score {bcolors.ENDC}for molecules with this number of heavy atoms.")
     return lig_mol2files, lig_frcmodfiles, success
 
 
