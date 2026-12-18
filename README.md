@@ -58,6 +58,15 @@ Generating coordinate and topology files using tleap:
   Saved leap log file as abl_ligand/abl_ligand_tleap.log
 
 ```
+#### A note about partial charge calculations
+
+By default, *antechamber* performs a QM-level structure optimisation before calculating atomic partial charges, however the optimised coordinates are never used. A test on 620 small molecules with between 10-40 heavy atoms, taken from the
+PDB Chemical Components Dictionary, shows that if *antechamber* is run with the option to skip the geometry
+optimisation, the resulting partial charges differ only very slightly (MAE 0.011), and by even less (MAE0.009) if molecules including atoms with calculated partial charges >= 1.0 are excluded, and the time-saving can be considerable (c 100x
+faster for a 30 heavy-atom molecule).
+
+**YASPT** therefore included a *qm_opt* option. If set to 'on' then the default antechamber process (with full QM optimisation) is run. If set to 'off' then antechamber is run withut QM optimisation. If set to 'auto' (the default), then the
+fast option is tried first, but then if any partial charge if found to be >= 1.0, it is re-run with optimisation turned on.
 
 ### mesmy
 
