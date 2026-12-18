@@ -71,7 +71,7 @@ By default, *antechamber* performs a QM-level structure optimisation before calc
 optimisation, the resulting partial charges differ only very slightly (MAE 0.011), and by even less (MAE0.009) if molecules including atoms with calculated partial charges >= 1.0 are excluded, and the time-saving can be considerable (c 100x
 faster for a 30 heavy-atom molecule).
 
-**yaspt** therefore includes a *qm_opt* option. If set to 'on' then the default antechamber process (with full QM optimisation) is run. If set to 'off' then antechamber is run withut QM optimisation. If set to 'auto' (the default), then the
+**yaspt** therefore includes a *qm_opt* option. If set to 'on' then the default antechamber process (with full QM optimisation) is run. If set to 'off' then antechamber is run without QM optimisation. If set to 'auto' (the default), then the
 fast option is tried first, but then if any partial charge if found to be >= 1.0, it is re-run with optimisation turned on.
 
 --------------------
