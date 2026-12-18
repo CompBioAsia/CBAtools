@@ -26,6 +26,7 @@ non_standard_residues:
     LIG: CCO              # Residue name and SMILES for each non-standard residue
 protein_ff: ff14SB        # Force field for the protein (options: ff14SB, ff19SB)
 ligand_ff: gaff           # Force field for the ligand (options: gaff, gaff2)
+qm_opt: auto              # QM optimization before partial charge assignment (options: auto, off, on)
 target_pH: 7.4            # Target pH for protonation state assignment
 water_model: TIP3P        # Water model for solvation (options: TIP3P, OPC, etc.)
 target_ion_molarity: 0.15 # Target ion concentration in mol/L (for neutralizing the system)

@@ -10,8 +10,8 @@ import yaml
 import sys
 import logging
 
-from cba_tools.utils import bcolors, suppress_tracebacks, installed, pen_quart
-from cba_tools.tasks import pdb4amber, pdb2pqr, antechamber, parmchk2, tleap
+from cba_tools.utils import bcolors, suppress_tracebacks, installed, pen_quart, get_charges, contains_protein
+from cba_tools.tasks import pdb4amber, pdb2pqr, antechamber, antechamber_fast, parmchk2, tleap
 
 # Suppress tracebacks
 suppress_tracebacks()
@@ -45,6 +45,7 @@ def validate_yaml_input(yaml_file):
                 'protein_ff': 'ff14SB',
                 'ligand_ff': 'gaff',
                 'target_pH': 7.4,
+                'qm_opt': 'off',
                 'water_model': 'TIP3P',
                 'target_ion_molarity': 0.15, 
                 'salt': 'NaCl',
@@ -62,6 +63,7 @@ def validate_yaml_input(yaml_file):
 
     valid_protein_force_fields = ['ff14SB', 'ff19SB']
     valid_ligand_force_fields = ['gaff', 'gaff2']
+    valid_qm_opt_options = ['on', 'off', 'auto']
     valid_ion_options = ['NaCl', 'KCl']
     valid_pbc_options = ['cubic', 'box', 'truncated_octahedral']
 
@@ -73,6 +75,10 @@ def validate_yaml_input(yaml_file):
         if data['ligand_ff'] not in valid_ligand_force_fields:
             print(f'  {bcolors.FAIL}Error:{bcolors.ENDC} ligand force field {data["ligand_ff"]} is not supported.\n'
                              f'    Valid options are one of {valid_ligand_force_fields}')
+
+    if data['qm_opt'] not in valid_qm_opt_options:
+        print(f'  {bcolors.FAIL}Error:{bcolors.ENDC} QM optimization option "{data['qm_opt']}" not supported.\n'
+                         f'    Valid options are one of {valid_qm_opt_options}')
 
     if data['salt'] not in valid_ion_options:
         print(f'  {bcolors.FAIL}Error:{bcolors.ENDC} salt option "{data['salt']}" not supported.\n'
@@ -107,6 +113,9 @@ def validate_source(data):
         print(log.read_text())
         success = False 
 
+    if not contains_protein(heavypdb):
+        print(f'  {bcolors.WARNING}Note:{bcolors.ENDC} source file does not contain any protein residues.')
+
     tmp = mdt.load(nonprotpdb, standard_names=False)
     
     defined_resnames = list(data['non_standard_residues'].keys())
@@ -128,6 +137,10 @@ def adjust_protein_residue_names(data):
     Adjust names of titratable and tautomeric residues
     """
     heavypdb, nonprotpdb, log = pdb4amber(data['source'])
+    # skip the rest of the processing if there are no protein residues
+    if not contains_protein(heavypdb):
+        return heavypdb, nonprotpdb
+    
     preppdb, log = pdb2pqr(heavypdb, data['target_pH'])
     finalpdb, _, log2 = pdb4amber(preppdb)
 
@@ -202,9 +215,37 @@ def parameterize_nonstandard_residues(nonprotpdb, data):
             formal_charge = Chem.GetFormalCharge(ligand_with_h)
             molfile = fh.create('lig.mol')
             molfile.write_text(Chem.MolToMolBlock(ligand_with_h))
-            mol2file, log = antechamber(molfile, ligand_resname, data['ligand_ff'], formal_charge)
-            if 'Please check the total charge' in log.read_text():
-                print(f"{bcolors.WARNING}log.read_text(){bcolors.ENDC}")
+
+            if data['qm_opt'] != 'on':
+                mol2file, log = antechamber_fast(molfile, ligand_resname, data['ligand_ff'], formal_charge)
+                if 'Please check the total charge' in log.read_text():
+                    print(f"{bcolors.WARNING}log.read_text(){bcolors.ENDC}")
+                if mol2file is None:
+                    print(f"  {bcolors.FAIL}Error:{bcolors.ENDC} antechamber failed to parameterize {ligand_resname}.")
+                    success = False
+                    return None, None, success
+                qmax = get_charges(mol2file).max()
+                if qmax >= 1.0 and data['qm_opt'] == 'off':
+                    print(f"  {bcolors.WARNING}Warning:{bcolors.ENDC} antechamber parameterization of {ligand_resname} without QM optimization")
+                    print("       produced at least one atom with a charge greater than 1.0")
+                    print("       in such cases QM optimization is recommended to generate more accurate charges.")
+                elif qmax >= 1.0 and data['qm_opt'] == 'auto':
+                    print(f"  {bcolors.WARNING}Warning:{bcolors.ENDC} antechamber parameterization of {ligand_resname} without QM optimization")
+                    print("       produced at least one atom with a charge greater than 1.0")
+                    print("       The paramaterization will be repeated with QM optimization to generate more accurate charges.")
+                    
+                    mol2file, log = antechamber(molfile, ligand_resname, data['ligand_ff'], formal_charge)
+                    if mol2file is None:
+                        print(f"  {bcolors.FAIL}Error:{bcolors.ENDC} antechamber failed to parameterize {ligand_resname}.")
+                        success = False
+                        return None, None, success
+            else:
+                mol2file, log = antechamber(molfile, ligand_resname, data['ligand_ff'], formal_charge)
+                if mol2file is None:
+                    print(f"  {bcolors.FAIL}Error:{bcolors.ENDC} antechamber failed to parameterize {ligand_resname}.")
+                    success = False
+                    return None, None, success
+
 
             ligand_atom_names = [a.name for a in tlig.topology.atoms]
             corrected_mol2 = ''

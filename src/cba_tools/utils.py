@@ -1,4 +1,6 @@
 # utils.py
+import numpy as np
+import mdtraj as mdt
 from cba_tools.tasks import which
 
 # Source - https://stackoverflow.com/a/27674608
@@ -55,3 +57,41 @@ def pen_quart(pen, n_heavy):
         if q_bound >= pen:
             return i_quart
     return 3
+
+def get_charges(mol2file):
+    '''
+    Extracts the charges from a mol2 file and returns them as a numpy array
+    
+    '''
+    mol2lines = mol2file.read_text().split('\n')
+    collect = False
+    charges = []
+    for line in mol2lines:
+        if '@<TRIPOS>BOND' in line:
+            collect = False
+        elif '@<TRIPOS>ATOM' in line:
+            collect = True
+        elif collect:
+            fields = line.split()
+            if fields:
+                charges.append(float(fields[8]))
+
+    return np.array(charges)
+
+def contains_protein(pdbfile):
+    """
+    Checks if a PDB file contains protein residues
+
+    Args:
+        pdbfile: Path to the PDB file   
+
+    Returns:
+        bool: True if the PDB file contains protein residues, False otherwise       
+    """
+
+    traj = mdt.load(pdbfile)
+    sel = traj.topology.select('protein')
+    if len(sel) > 0:
+        return True
+    else:
+        return False
